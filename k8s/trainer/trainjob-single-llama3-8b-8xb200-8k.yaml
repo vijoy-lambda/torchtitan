@@ -1,0 +1,13 @@
+# Single-node: 1 pod, 8 GPUs. Uses runtime torchtitan-torchrun (replicas: 1).
+# Before apply: kubectl create configmap torchtitan-job-config -n llms-exp \
+#   --from-file=config.toml=./configs/llama3_8b-8xb200-8k.toml --from-file=entrypoint.sh=./k8s/trainer/entrypoint.sh
+apiVersion: trainer.kubeflow.org/v1alpha1
+kind: TrainJob
+metadata:
+  name: torchtitan-llama3-8b-8xb200-8k-single
+  namespace: llms-exp
+spec:
+  runtimeRef:
+    apiGroup: trainer.kubeflow.org
+    kind: ClusterTrainingRuntime
+    name: torchtitan-torchrun

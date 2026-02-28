@@ -1,0 +1,6 @@
+# Namespace for torchtitan TrainJobs and supporting resources (ConfigMap, Secret).
+# Apply once: kubectl apply -f k8s/trainer/namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: llms-exp

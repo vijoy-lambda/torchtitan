@@ -1,0 +1,55 @@
+# ClusterTrainingRuntime for multi-node (e.g. 70B). Same pod template as single-node.
+# Admission webhook requires replicatedJobs[].replicas to be 1; mlPolicy.numNodes may be used by the controller for scaling.
+# TrainJob trainjob-llama3-70b-16xb200-8k.yaml references this runtime.
+# Create ConfigMap with the matching config before applying the TrainJob:
+#   kubectl create configmap torchtitan-job-config -n llms-exp \
+#     --from-file=config.toml=./configs/llama3_70b-16xb200-8k.toml \
+#     --from-file=entrypoint.sh=./k8s/trainer/entrypoint.sh
+apiVersion: trainer.kubeflow.org/v1alpha1
+kind: ClusterTrainingRuntime
+metadata:
+  name: torchtitan-torchrun-multi
+  labels:
+    trainer.kubeflow.org/framework: torch
+spec:
+  mlPolicy:
+    numNodes: 2
+    torch:
+      numProcPerNode: 8
+  template:
+    metadata: {}
+    spec:
+      replicatedJobs:
+        - name: node
+          replicas: 1
+          template:
+            metadata:
+              labels:
+                trainer.kubeflow.org/trainjob-ancestor-step: trainer
+            spec:
+              template:
+                metadata: {}
+                spec:
+                  restartPolicy: OnFailure
+                  tolerations:
+                    - key: nvidia.com/gpu
+                      operator: Equal
+                      value: "true"
+                      effect: NoSchedule
+                  containers:
+                    - name: node
+                      image: nvcr.io/nvidia/pytorch:25.01-py3
+                      command:
+                        - /bin/bash
+                        - /config/entrypoint.sh
+                      resources:
+                        limits:
+                          nvidia.com/gpu: "8"
+                      volumeMounts:
+                        - name: job-config
+                          mountPath: /config
+                          readOnly: true
+                  volumes:
+                    - name: job-config
+                      configMap:
+                        name: torchtitan-job-config

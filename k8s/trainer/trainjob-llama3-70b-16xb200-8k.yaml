@@ -1,0 +1,13 @@
+# Multi-node: 2 pods, 8 GPUs each (16 total). Uses runtime torchtitan-torchrun-multi (replicas: 2).
+# Before apply: kubectl create configmap torchtitan-job-config -n llms-exp \
+#   --from-file=config.toml=./configs/llama3_70b-16xb200-8k.toml --from-file=entrypoint.sh=./k8s/trainer/entrypoint.sh
+apiVersion: trainer.kubeflow.org/v1alpha1
+kind: TrainJob
+metadata:
+  name: torchtitan-llama3-70b-16xb200-8k
+  namespace: llms-exp
+spec:
+  runtimeRef:
+    apiGroup: trainer.kubeflow.org
+    kind: ClusterTrainingRuntime
+    name: torchtitan-torchrun-multi

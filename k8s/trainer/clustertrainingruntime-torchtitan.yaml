@@ -1,0 +1,62 @@
+# Single-node runtime (1 pod, 8 GPUs). Used by trainjob-single-llama3-8b-8xb200-8k.yaml.
+apiVersion: trainer.kubeflow.org/v1alpha1
+kind: ClusterTrainingRuntime
+metadata:
+  name: torchtitan-torchrun
+  labels:
+    trainer.kubeflow.org/framework: torch
+spec:
+  mlPolicy:
+    numNodes: 1
+    torch:
+      numProcPerNode: 8
+
+  template:
+    metadata: {}
+    spec:
+      replicatedJobs:
+        - name: node
+          replicas: 1
+          template:
+            metadata:
+              labels:
+                # This label is what triggers the "ancestor" rule you're seeing
+                trainer.kubeflow.org/trainjob-ancestor-step: trainer
+            spec:
+              template:
+                metadata: {}
+                spec:
+                  restartPolicy: OnFailure
+                  tolerations:
+                    - key: nvidia.com/gpu
+                      operator: Equal
+                      value: "true"
+                      effect: NoSchedule
+
+                  containers:
+                    - name: node   # <-- REQUIRED by the webhook (not "trainer")
+                      image: nvcr.io/nvidia/pytorch:25.01-py3
+                      command:
+                        - /bin/bash
+                        - /config/entrypoint.sh
+                      env:
+                        - name: HF_REPO_ID
+                          value: "meta-llama/Llama-3.1-8B"
+                        - name: HF_TOKEN
+                          valueFrom:
+                            secretKeyRef:
+                              name: hf-token
+                              key: HF_TOKEN
+                              optional: true
+                      resources:
+                        limits:
+                          nvidia.com/gpu: "8"
+                      volumeMounts:
+                        - name: job-config
+                          mountPath: /config
+                          readOnly: true
+
+                  volumes:
+                    - name: job-config
+                      configMap:
+                        name: torchtitan-job-config
